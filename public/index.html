@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AlgoLab · Алгоритмы поиска</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+  <script src="/chart.js" defer></script>
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+<header><div class="wrap top">
+  <a class="brand" href="#search">AlgoLab</a>
+  <nav class="tasks" aria-label="Выбор задания">
+    <a href="#search">Поиск в массиве</a>
+    <a href="#bst">Дерево BST</a>
+    <a href="#lca">Общий предок</a>
+  </nav>
+</div></header>
+<main class="wrap">
+<section id="search">
+  <div class="intro">
+    <h1>Поиск в массиве</h1>
+    <div class="tabs" id="modes">
+      <button class="active">1а · Равномерный</button>
+      <button>1б · Экспоненциальный</button>
+    </div>
+  </div>
+  <div class="grid">
+    <form class="panel" id="inputs">
+      <h2>Параметры</h2>
+      <div id="uniform">
+        <label for="n">Размер массива <em>N</em></label>
+        <div class="field"><input type="number" id="n" min="1" max="10000" value="32" required><button type="button" data-step="-1" aria-label="Уменьшить N">−</button><button type="button" data-step="1" aria-label="Увеличить N">+</button></div>
+        <label for="m">Максимальное значение <em>M</em></label>
+        <div class="field"><input type="number" id="m" min="0" max="1000000000" value="100" required><button type="button" data-step="-1" aria-label="Уменьшить M">−</button><button type="button" data-step="1" aria-label="Увеличить M">+</button></div>
+      </div>
+      <div id="growth" hidden>
+        <p>50 последовательностей по 20 целых чисел с ростом примерно в 2,7 раза.</p>
+        <p>1 000 элементов · логарифмическая шкала</p>
+      </div>
+      <label for="x">Искомое число <em>x</em></label>
+      <div class="field"><input type="number" id="x" required min="-9007199254740991" max="9007199254740991" value="72"><button type="button" id="dice" title="Выбрать число из массива" aria-label="Выбрать число из массива"><i data-icon="dice"></i></button></div>
+      <div class="actions">
+        <button class="primary">Запустить поиск</button>
+        <button type="button" id="refresh">Новый массив</button>
+      </div>
+      <p class="error" role="alert"></p>
+    </form>
+    <article class="visual">
+      <div class="row"><h2>Ход поиска</h2><div class="tabs small" id="algos"><button class="active">Бинарный</button><button>Интерполяционный</button></div></div>
+      <div class="plot"><canvas id="chart" aria-label="Элементы массива по индексам"></canvas></div>
+      <div class="legend"><span>Область поиска</span><span class="probe">Текущий элемент</span><span class="target">Искомое число</span><span class="excluded">Исключено</span></div>
+      <div id="searchPlayer"></div>
+      <div id="hybridPhase" class="row" hidden>
+        <span id="phaseInfo"></span>
+        <button type="button" id="jumpBinary">К первому бинарному шагу</button>
+      </div>
+    </article>
+  </div>
+  <article class="results">
+    <div class="row"><h2>Сравнение алгоритмов</h2><span id="status"></span></div>
+    <div class="scroll"><table><thead><tr><th>Алгоритм</th><th>Сравнения</th><th>Шаги</th><th>Индекс</th><th>Сложность <small>в худшем случае</small></th></tr></thead><tbody id="metrics"></tbody></table></div>
+    <p class="hint">Считаем каждую проверку x со значением массива. Индексы начинаются с 0.</p>
+    <p id="hybridStats" class="hint" hidden></p>
+  </article>
+  <details id="searchComparison">
+    <summary>Эффективность поиска по позиции ключа</summary>
+    <p>Два массива по 1 000 целых чисел с фиксированным зерном 21. Равномерный массив сгенерирован на интервале от 0 до 10⁹, экспоненциальный объединяет 50 растущих последовательностей. Для каждого индекса <i>j</i> все три алгоритма ищут ключ A[j]. Повторяющиеся ключи учитываются на каждой позиции.</p>
+    <div class="comparisonControls">
+      <label>Распределение
+        <select id="comparisonDistribution">
+          <option value="exponential">Экспоненциальное</option>
+          <option value="uniform">Равномерное</option>
+        </select>
+      </label>
+      <label>Метрика
+        <select id="comparisonMetric">
+          <option value="comparisons">Сравнения с ключом</option>
+          <option value="steps">Шаги поиска</option>
+        </select>
+      </label>
+      <label>Шкала по Y
+        <select id="comparisonScale">
+          <option value="logarithmic">Логарифмическая</option>
+          <option value="linear">Линейная</option>
+        </select>
+      </label>
+    </div>
+    <div class="batchPlot"><canvas id="comparisonChart" role="img" aria-label="Число сравнений трёх алгоритмов по индексам ключей"></canvas></div>
+    <p class="hint">По оси X показан индекс запрошенного ключа. Наведите на график, чтобы увидеть его значение и результаты всех трёх алгоритмов.</p>
+
+    <h3>Почему распределение влияет на гибридный поиск</h3>
+    <p>При интерполяции пробуем индекс <code>left + ⌊(right − left) · (x − A[left]) / (A[right] − A[left])⌋</code>. В начале и середине экспоненциального массива большое значение A[right] увеличивает знаменатель. Если смещение меньше единицы, округление вниз даёт ноль. При x &gt; A[left] исключается одна позиция, поэтому эта фаза может занять O(N) шагов. Если ключ не найден раньше, при таком сужении бинарный поиск начинается после 501 интерполяции, когда осталось 499 из 1 000 элементов (<code>remaining &lt; n / 2</code>).</p>
+    <p>У правого края x сопоставим с A[right]. Доля может быть близка к 1, и проба сразу попадёт в хвост. При доле около 0,5 проба попадает примерно в середину и может сразу исключить больше половины. Максимум находится за 1 шаг, а последние 10 ключей в этом эксперименте занимают у гибрида от 1 до 9 шагов.</p>
+    <p>Бинарный поиск делит отрезок пополам, а поиск Фибоначчи делит его в пропорциях соседних чисел Фибоначчи, близких к золотому сечению. Величина разностей между ключами не влияет на выбор позиции. Оба алгоритма гарантируют O(log N) шагов. На равномерных данных интерполяция хорошо оценивает ранг ключа. O(log log N) — ожидаемая оценка для интерполяционного поиска в стандартной равномерной модели. У гибрида сохраняются бинарная фаза до O(log N) и худший случай O(N).</p>
+
+    <div class="scroll"><table>
+      <caption>Лидер по среднему числу сравнений в каждом диапазоне</caption>
+      <thead><tr><th>Сценарий</th><th>Лучший алгоритм</th><th>Причина</th></tr></thead>
+      <tbody id="comparisonSummary"></tbody>
+    </table></div>
+  </details>
+  <details><summary>Шаги поиска</summary><div class="scroll"><table><thead><tr><th>Шаг</th><th>Метод</th><th>Границы</th><th>Проверка</th><th>Сравнений за шаг</th></tr></thead><tbody id="trace"></tbody></table></div></details>
+  <details><summary>Отсортированный массив</summary><div id="values" class="numbers"></div></details>
+</section>
+<section id="bst" hidden>
+  <div class="intro"><h1>Дерево бинарного поиска</h1></div>
+  <div class="grid">
+    <form id="bstForm" class="panel">
+      <h2>Построение BST</h2>
+      <label for="keys">Порядок вставки</label>
+      <textarea id="keys" required rows="3">40 20 60 50 70 80 90 100 85 95 110</textarea>
+      <p>До 100 положительных целых чисел. Повторы хранятся в одном узле.</p>
+      <button class="primary">Построить дерево</button>
+      <label for="rank">Порядковый номер <em>k</em></label>
+      <div class="field"><input type="number" min="1" id="rank" value="4"><button type="button" id="findK">Найти</button></div>
+      <div id="answerK" class="answer"></div>
+      <p class="error" role="alert"></p>
+    </form>
+    <article class="visual">
+      <div class="row"><h2>Балансировка</h2><button class="primary" id="balance">Сбалансировать</button></div>
+      <div class="diagram" id="bstView"></div>
+      <div id="treeNote"></div>
+      <div id="treePlayer"></div>
+    </article>
+  </div>
+  <article class="results"><div class="row"><h2>Обходы дерева</h2><button id="useTree">Найти LCA в этом дереве</button></div>
+    <h3>По возрастанию</h3><div id="asc" class="numbers"></div>
+    <h3>По убыванию</h3><div id="desc" class="numbers"></div>
+  </article>
+</section>
+<section id="lca" hidden>
+  <div class="intro"><h1>Наименьший общий предок</h1></div>
+  <div class="grid">
+    <form id="lcaForm" class="panel">
+      <h2>Бинарное дерево</h2>
+      <label for="levels">Вершины по уровням</label>
+      <textarea id="levels" required rows="3">3 5 1 6 2 0 8 null null 7 4</textarea>
+      <p>До 100 разных ключей. Для отсутствующего ребёнка укажите null.</p>
+      <div class="pair"><label>Вершина p<input id="p" type="number" value="6" required></label><label>Вершина q<input id="q" type="number" value="4" required></label></div>
+      <div class="actions"><button class="primary">Найти предка</button><button type="button" id="resetLca">Пример дерева</button></div>
+      <p class="error" role="alert"></p>
+    </form>
+    <article class="visual">
+      <div class="row"><h2>Пути к предку</h2><span class="badge" id="lcaAnswer"></span></div>
+      <div id="lcaView" class="diagram"></div>
+      <div id="paths"></div>
+      <p class="hint">Нажимайте на вершины, чтобы по очереди выбирать p и q.</p>
+    </article>
+  </div>
+</section>
+</main>
+</body></html>
